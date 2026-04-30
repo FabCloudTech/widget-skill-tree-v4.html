@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill Tree</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { height: 100%; background: #191919; }
+  body { height: 100%; margin: 0; padding: 0; background: #191919; font-family: 'JetBrains Mono', monospace; }
+
+  .page-wrap {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    overflow-y: scroll;
+    overflow-x: hidden;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: #191919;
+  }
+  .page-wrap::-webkit-scrollbar { width: 8px; }
+  .page-wrap::-webkit-scrollbar-track { background: #2a2a2a; border-radius: 4px; }
+  .page-wrap::-webkit-scrollbar-thumb { background: #FF4FA3; border-radius: 4px; min-height: 60px; }
+  .page-wrap::-webkit-scrollbar-thumb:hover { background: #d4006e; }
+  .page-wrap:focus { outline: none; }
+
+  .header { display: flex; justify-content: space-between; align-items: center; padding: 4px 2px; flex-shrink: 0; }
+  .header-left { font-size: 10px; font-weight: 700; color: #444; letter-spacing: 0.15em; }
+  .view-tabs { display: flex; gap: 6px; }
+  .vt { font-size: 10px; font-weight: 700; color: #555; padding: 5px 14px; border-radius: 7px; border: 1px solid #2a2a2a; cursor: pointer; background: transparent; font-family: 'JetBrains Mono', monospace; }
+  .vt.active { background: #FF4FA3; border-color: #FF4FA3; color: #fff; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; align-items: start; }
+
+  .cert-card { background: #111; border-radius: 14px; overflow: visible; position: relative; border: 1.5px solid #2a2a2a; transition: border-color 0.2s, transform 0.15s; }
+  .cert-card:hover { transform: translateY(-2px); }
+
+  .cover { width: 100%; height: 200px; object-fit: cover; object-position: top; display: block; border-radius: 12px 12px 0 0; }
+  .cover-placeholder { width: 100%; height: 200px; background: #1a1a1a; border: none; border-radius: 12px 12px 0 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer; font-family: 'JetBrains Mono', monospace; transition: background 0.15s; }
+  .cover-placeholder:hover { background: #222; }
+  .ph-icon { font-size: 24px; }
+  .ph-text { font-size: 9px; color: #333; font-weight: 700; letter-spacing: 0.06em; }
+
+  .status-badge { position: absolute; top: 10px; right: 10px; font-size: 9px; font-weight: 800; padding: 3px 9px; border-radius: 6px; letter-spacing: 0.1em; z-index: 2; }
+
+  .card-body { padding: 14px 16px; }
+  .cert-name { font-size: 18px; font-weight: 800; color: #fff; margin-bottom: 5px; line-height: 1.2; }
+  .cert-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .cert-status { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; }
+  .cert-xp { font-size: 10px; font-weight: 700; color: #555; }
+  .cert-domains-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .cert-domains-txt { font-size: 10px; font-weight: 700; }
+  .cert-domains-pct { font-size: 10px; font-weight: 700; }
+  .prog-track { height: 3px; background: #2a2a2a; border-radius: 20px; overflow: hidden; margin-bottom: 10px; }
+  .prog-fill { height: 100%; border-radius: 20px; transition: width 0.4s; }
+
+  .domains-toggle { font-size: 10px; font-weight: 700; background: none; border: none; cursor: pointer; font-family: 'JetBrains Mono', monospace; padding: 4px 0; margin-bottom: 8px; display: block; letter-spacing: 0.04em; }
+  .domain-list { display: none; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+  .domain-list.open { display: flex; }
+  .domain-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; background: #1a1a1a; border-radius: 7px; cursor: pointer; user-select: none; }
+  .domain-row:hover { background: #222; }
+  .dom-cb { width: 14px; height: 14px; border-radius: 4px; border: 2px solid #333; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 8px; color: #fff; }
+  .dom-cb.checked { border-color: transparent; }
+  .dom-name { font-size: 10px; font-weight: 600; color: #aaa; flex: 1; }
+  .domain-row.checked .dom-name { text-decoration: line-through; color: #444; }
+
+  .link-btn { font-size: 9px; font-weight: 800; background: none; border: none; cursor: pointer; font-family: 'JetBrains Mono', monospace; letter-spacing: 0.06em; padding: 0; }
+  .card-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid #1e1e1e; }
+  .img-btn { font-size: 9px; font-weight: 700; color: #444; background: none; border: none; cursor: pointer; font-family: 'JetBrains Mono', monospace; }
+  .img-btn:hover { color: #888; }
+
+  .open-btn { width: 100%; border: none; border-radius: 9px; padding: 11px; font-size: 11px; font-weight: 800; cursor: pointer; font-family: 'JetBrains Mono', monospace; letter-spacing: 0.06em; transition: opacity 0.15s; margin-top: 10px; }
+  .open-btn:hover { opacity: 0.85; }
+
+  /* NOTES OVERLAY */
+  .notes-overlay { display: none; position: fixed; inset: 0; background: #191919; z-index: 200; padding: 12px; flex-direction: column; gap: 8px; }
+  .notes-overlay.show { display: flex; }
+  .notes-top { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .notes-back { background: #2a2a2a; color: #fff; border: none; border-radius: 8px; padding: 8px 14px; font-size: 10px; font-weight: 800; cursor: pointer; font-family: 'JetBrains Mono', monospace; }
+  .notes-badge { font-size: 9px; font-weight: 800; padding: 4px 12px; border-radius: 20px; }
+  .notes-cert-name { font-size: 16px; font-weight: 800; color: #fff; flex: 1; }
+  .notes-area { flex: 1; background: #1e1e1e; border: 1px solid #2a2a2a; border-radius: 10px; padding: 14px 16px; color: #d0d0d0; font-size: 12px; font-weight: 600; font-family: 'JetBrains Mono', monospace; line-height: 1.7; resize: none; outline: none; }
+  .notes-area:focus { border-color: #FF4FA3; }
+  .notes-area::placeholder { color: #2a2a2a; }
+  .notes-footer { display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+  .notes-save { background: #FF4FA3; color: #fff; border: none; border-radius: 8px; padding: 9px 20px; font-size: 10px; font-weight: 800; cursor: pointer; font-family: 'JetBrains Mono', monospace; }
+  .notes-status { font-size: 9px; color: #444; font-weight: 700; }
+
+  /* IMG MODAL */
+  .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.88); z-index: 300; align-items: center; justify-content: center; }
+  .modal.show { display: flex; }
+  .modal-box { background: #1e1e1e; border: 1.5px solid #FF4FA3; border-radius: 14px; padding: 20px; width: 90%; max-width: 340px; display: flex; flex-direction: column; gap: 10px; }
+  .m-title { font-size: 10px; font-weight: 800; color: #FF4FA3; letter-spacing: 0.1em; }
+  .m-upload { width: 100%; background: #FF4FA3; color: #fff; border: none; border-radius: 9px; padding: 13px; font-size: 11px; font-weight: 800; cursor: pointer; font-family: 'JetBrains Mono', monospace; }
+  .m-upload:hover { background: #d4006e; }
+  .m-status { font-size: 10px; font-weight: 700; text-align: center; color: #555; min-height: 16px; }
+  .m-div { display: flex; align-items: center; gap: 10px; }
+  .m-div::before, .m-div::after { content: ''; flex: 1; height: 1px; background: #2a2a2a; }
+  .m-div span { font-size: 9px; color: #444; font-weight: 700; }
+  .m-input { width: 100%; background: #111; border: 1px solid #2a2a2a; border-radius: 8px; padding: 9px 11px; color: #fff; font-size: 11px; font-family: 'JetBrains Mono', monospace; font-weight: 600; outline: none; }
+  .m-input:focus { border-color: #FF4FA3; }
+  .m-input::placeholder { color: #2a2a2a; }
+  .m-btns { display: flex; gap: 7px; }
+  .m-save { flex: 1; background: #2a2a2a; color: #fff; border: none; border-radius: 7px; padding: 9px; font-size: 10px; font-weight: 800; cursor: pointer; font-family: 'JetBrains Mono', monospace; }
+  .m-cancel { background: #1a1a1a; color: #666; border: 1px solid #2a2a2a; border-radius: 7px; padding: 9px 11px; font-size: 10px; font-weight: 700; cursor: pointer; font-family: 'JetBrains Mono', monospace; }
+  .m-remove { background: #2a1414; color: #aa4444; border: none; border-radius: 7px; padding: 9px 10px; font-size: 10px; font-weight: 700; cursor: pointer; font-family: 'JetBrains Mono', monospace; }
+  .link-modal-box { border-color: #FFE234 !important; }
+  .m-save-link { flex: 1; background: #FFE234; color: #7A6000; border: none; border-radius: 7px; padding: 9px; font-size: 10px; font-weight: 800; cursor: pointer; font-family: 'JetBrains Mono', monospace; }
+</style>
+</head>
+<body>
+<div class="page-wrap" id="page-wrap" tabindex="0">
+
+  <div class="header">
+    <div class="header-left">// SKILL TREE · CERT GALLERY · 5 BOSSES</div>
+    <div class="view-tabs">
+      <button class="vt active">Gallery</button>
+      <button class="vt">Table</button>
+      <button class="vt">Board</button>
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+</div>
+
+<!-- NOTES OVERLAY -->
+<div class="notes-overlay" id="notes-overlay">
+  <div class="notes-top">
+    <button class="notes-back" onclick="closeNotes()">← back</button>
+    <div class="notes-badge" id="notes-badge"></div>
+    <div class="notes-cert-name" id="notes-cert-name"></div>
+  </div>
+  <textarea class="notes-area" id="notes-area"
+    placeholder="start typing your notes here...&#10;&#10;→ key terms&#10;→ things to remember&#10;→ practice questions&#10;→ weak spots to review"></textarea>
+  <div class="notes-footer">
+    <div class="notes-status" id="notes-status">auto-saves as you type</div>
+    <button class="notes-save" onclick="saveNotes()">save notes</button>
+  </div>
+</div>
+
+<!-- IMG MODAL -->
+<div class="modal" id="img-modal">
+  <div class="modal-box">
+    <div class="m-title" id="img-modal-title">swap image</div>
+    <button class="m-upload" onclick="document.getElementById('file-in').click()">📁 choose from computer</button>
+    <input type="file" id="file-in" accept="image/*" style="display:none" onchange="handleFile(this)">
+    <div class="m-status" id="m-status">jpg · png · gif · webp · any size</div>
+    <div class="m-div"><span>or paste a url</span></div>
+    <input class="m-input" id="m-url" type="text" placeholder="paste image or gif url...">
+    <div class="m-btns">
+      <button class="m-save" onclick="saveImg()">save</button>
+      <button class="m-cancel" onclick="closeImgModal()">cancel</button>
+      <button class="m-remove" onclick="removeImg()">remove</button>
+    </div>
+  </div>
+</div>
+
+<!-- LINK MODAL -->
+<div class="modal" id="link-modal">
+  <div class="modal-box link-modal-box">
+    <div class="m-title" id="link-title" style="color:#FFE234;">link notion page</div>
+    <div style="font-size:9px;color:#555;font-weight:600;line-height:1.6;">Open your <strong style="color:#888;">Notion page</strong> → copy the URL → paste below.</div>
+    <input class="m-input" id="link-input" type="text" placeholder="https://notion.so/...">
+    <div class="m-btns">
+      <button class="m-save-link" onclick="saveLink()">save link</button>
+      <button class="m-cancel" onclick="closeLinkModal()">cancel</button>
+      <button class="m-remove" onclick="removeLink()">remove</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CERTS = [
+  {
+    id: 'sec',
+    name: 'CompTIA Security+',
+    boss: 'BOSS 01', status: 'IN PROGRESS', statusColor: '#FF4FA3',
+    xp: '+500 XP', barColor: '#FF4FA3',
+    cardBorder: '#FF4FA3', badge: 'ACTIVE BOSS', badgeBg: '#FF4FA3', badgeColor: '#fff',
+    btnBg: '#FF4FA3', btnColor: '#fff',
+    domains: [
+      'General Security Concepts (12%)',
+      'Threats, Vulnerabilities & Mitigations (22%)',
+      'Security Architecture (18%)',
+      'Security Operations (28%)',
+      'Security Program Management & Oversight (20%)'
+    ]
+  },
+  {
+    id: 'sc300',
+    name: 'SC-300',
+    boss: 'BOSS 02', status: 'LOCKED', statusColor: '#D4BBFF',
+    xp: '+750 XP', barColor: '#D4BBFF',
+    cardBorder: '#D4BBFF', badge: 'LOCKED', badgeBg: '#2a1a3a', badgeColor: '#D4BBFF',
+    btnBg: '#D4BBFF', btnColor: '#3a006a',
+    domains: [
+      'Implement & Manage User Identities (20-25%)',
+      'Implement Authentication & Access Mgmt (25-30%)',
+      'Plan & Implement Workload Identities (20-25%)',
+      'Plan & Automate Identity Governance (20-25%)'
+    ]
+  },
+  {
+    id: 'okta-pro',
+    name: 'Okta Certified Professional',
+    boss: 'BOSS 03', status: 'LOCKED', statusColor: '#66FFD4',
+    xp: '+750 XP', barColor: '#66FFD4',
+    cardBorder: '#66FFD4', badge: 'LOCKED', badgeBg: '#0a1e18', badgeColor: '#66FFD4',
+    btnBg: '#66FFD4', btnColor: '#002a20',
+    domains: [
+      'Identity & Access Management (27%)',
+      'User Lifecycle Management (33%)',
+      'Security (20%)',
+      'Administration & Troubleshooting (20%)'
+    ]
+  },
+  {
+    id: 'okta-gov',
+    name: 'Okta Identity Governance',
+    boss: 'BOSS 04', status: 'LOCKED', statusColor: '#FFE234',
+    xp: '+750 XP', barColor: '#FFE234',
+    cardBorder: '#FFE234', badge: 'LOCKED', badgeBg: '#1e1408', badgeColor: '#FFE234',
+    btnBg: '#FFE234', btnColor: '#7A6000',
+    domains: [
+      'Access Requests',
+      'Access Certification',
+      'Entitlement Management',
+      'Governance Reporting & Insights',
+      'Workflows & Automation'
+    ]
+  },
+  {
+    id: 'crisc',
+    name: 'CRISC',
+    boss: 'BOSS 05', status: 'FINAL FORM', statusColor: '#aa4444',
+    xp: '+1000 XP', barColor: '#aa4444',
+    cardBorder: '#aa4444', badge: 'FINAL FORM', badgeBg: '#2a1414', badgeColor: '#aa4444',
+    btnBg: '#2a1414', btnColor: '#aa4444',
+    domains: [
+      'IT Risk Identification',
+      'IT Risk Assessment',
+      'Risk Response & Mitigation',
+      'Risk & Control Monitoring',
+      'IS Control Design & Implementation'
+    ]
+  },
+];
+
+// IndexedDB
+let db;
+function openDB() {
+  return new Promise((res, rej) => {
+    const req = indexedDB.open('bella_certs_v4', 1);
+    req.onupgradeneeded = e => e.target.result.createObjectStore('imgs');
+    req.onsuccess = e => { db = e.target.result; res(); };
+    req.onerror = rej;
+  });
+}
+const dbSave = (id, v) => new Promise((res, rej) => { const tx = db.transaction('imgs','readwrite'); tx.objectStore('imgs').put(v, id); tx.oncomplete = res; tx.onerror = rej; });
+const dbGet  = id => new Promise(res => { const r = db.transaction('imgs','readonly').objectStore('imgs').get(id); r.onsuccess = e => res(e.target.result || null); r.onerror = () => res(null); });
+const dbDel  = id => new Promise(res => { const tx = db.transaction('imgs','readwrite'); tx.objectStore('imgs').delete(id); tx.oncomplete = res; });
+
+function getDomains(id) { return JSON.parse(localStorage.getItem('st_dom_' + id) || '{}'); }
+function toggleDomain(id, i) { const d = getDomains(id); d[i] = !d[i]; localStorage.setItem('st_dom_' + id, JSON.stringify(d)); render(); }
+function getNotes(id) { return localStorage.getItem('st_notes_' + id) || ''; }
+function getLink(id)  { return localStorage.getItem('st_link_' + id) || null; }
+function setLink(id,u){ localStorage.setItem('st_link_' + id, u); }
+function delLink(id)  { localStorage.removeItem('st_link_' + id); }
+function setNotes(id, t) { localStorage.setItem('st_notes_' + id, t); }
+
+async function render() {
+  const grid = document.getElementById('grid');
+  const openIds = Array.from(grid.querySelectorAll('.domain-list.open')).map(el => el.dataset.id);
+  grid.innerHTML = '';
+
+  for (const c of CERTS) {
+    const blob = await dbGet(c.id);
+    const link = getLink(c.id);
+    const doms = getDomains(c.id);
+    const done = c.domains.filter((_, i) => doms[i]).length;
+    const total = c.domains.length;
+    const pct = Math.round(done / total * 100);
+    const isOpen = openIds.includes(c.id);
+
+    const card = document.createElement('div');
+    card.className = 'cert-card';
+    card.style.borderColor = link ? '#FFE234' : c.cardBorder;
+
+    let coverHtml;
+    if (blob) {
+      const url = blob instanceof Blob ? URL.createObjectURL(blob) : blob;
+      coverHtml = `<img class="cover" src="${url}" alt="${c.name}">`;
+    } else {
+      coverHtml = `<button class="cover-placeholder" onclick="openImgModal('${c.id}')">
+        <span class="ph-icon">🎬</span>
+        <span class="ph-text">tap to add gif or photo</span>
+      </button>`;
+    }
+
+    const domRows = c.domains.map((d, i) => `
+      <div class="domain-row${doms[i] ? ' checked' : ''}" onclick="toggleDomain('${c.id}', ${i})">
+        <div class="dom-cb${doms[i] ? ' checked' : ''}" style="${doms[i] ? `background:${c.barColor};border-color:${c.barColor};` : ''}">
+          ${doms[i] ? '✓' : ''}
+        </div>
+        <div class="dom-name">${d}</div>
+      </div>`).join('');
+
+    card.innerHTML = `
+      ${coverHtml}
+      <div class="status-badge" style="background:${c.badgeBg};color:${c.badgeColor};">${c.badge}</div>
+      <div class="card-body">
+        <div class="cert-name">${c.name}</div>
+        <div class="cert-meta">
+          <div class="cert-status" style="color:${c.statusColor};">${c.boss} · ${c.status}</div>
+          <div class="cert-xp">${c.xp}</div>
+        </div>
+        <div class="cert-domains-row">
+          <div class="cert-domains-txt" style="color:${c.statusColor};">${done}/${total} domains cleared</div>
+          <div class="cert-domains-pct" style="color:${c.statusColor};">${pct}%</div>
+        </div>
+        <div class="prog-track">
+          <div class="prog-fill" style="width:${pct}%;background:${c.barColor};box-shadow:0 0 8px ${c.barColor}60;"></div>
+        </div>
+        <button class="domains-toggle" style="color:${c.statusColor};" onclick="toggleList(this)">▸ show domains</button>
+        <div class="domain-list${isOpen ? ' open' : ''}" data-id="${c.id}">${domRows}</div>
+        <div class="card-footer">
+          <button class="link-btn" style="color:${link?'#FFE234':'#444'};" onclick="openLinkModal('${c.id}')">
+            ${link ? '✦ linked' : '+ link page'}
+          </button>
+          <button class="img-btn" onclick="openImgModal('${c.id}')">↺ swap img</button>
+        </div>
+        <button class="open-btn" style="background:${c.btnBg};color:${c.btnColor};" id="obtn-${c.id}">
+          ↗ open notes page
+        </button>
+      </div>`;
+
+    const obtn = card.querySelector('#obtn-' + c.id);
+    const capturedId = c.id;
+    const capturedLink = link;
+    obtn.onclick = () => capturedLink ? window.open(capturedLink, '_blank') : openNotes(capturedId);
+
+    grid.appendChild(card);
+  }
+}
+
+function toggleList(btn) {
+  const list = btn.nextElementSibling;
+  const open = list.classList.toggle('open');
+  btn.textContent = open ? '▾ hide domains' : '▸ show domains';
+}
+
+// Notes
+let currentId = null;
+function openNotes(id) {
+  currentId = id;
+  const c = CERTS.find(x => x.id === id);
+  document.getElementById('notes-badge').textContent = c.boss;
+  document.getElementById('notes-badge').style.cssText = `background:${c.btnBg}22;color:${c.barColor};border:1px solid ${c.barColor}44;padding:4px 12px;border-radius:20px;font-size:9px;font-weight:800;`;
+  document.getElementById('notes-cert-name').textContent = c.name;
+  document.getElementById('notes-area').value = getNotes(id);
+  document.getElementById('notes-status').textContent = 'auto-saves as you type';
+  document.getElementById('notes-overlay').classList.add('show');
+  setTimeout(() => document.getElementById('notes-area').focus(), 50);
+}
+function closeNotes() { document.getElementById('notes-overlay').classList.remove('show'); currentId = null; }
+function saveNotes() {
+  if (!currentId) return;
+  setNotes(currentId, document.getElementById('notes-area').value);
+  document.getElementById('notes-status').textContent = '✓ saved';
+  setTimeout(() => document.getElementById('notes-status').textContent = 'auto-saves as you type', 2000);
+}
+document.getElementById('notes-area').addEventListener('input', () => {
+  if (currentId) setNotes(currentId, document.getElementById('notes-area').value);
+});
+
+// Img modal
+let editId = null, pendingBlob = null;
+function openImgModal(id) {
+  editId = id; pendingBlob = null;
+  const c = CERTS.find(x => x.id === id);
+  document.getElementById('img-modal-title').textContent = 'swap image — ' + c.name.toLowerCase();
+  document.getElementById('m-url').value = '';
+  document.getElementById('file-in').value = '';
+  document.getElementById('m-status').textContent = 'jpg · png · gif · webp · any size';
+  document.getElementById('m-status').style.color = '#555';
+  document.getElementById('img-modal').classList.add('show');
+}
+function closeImgModal() { document.getElementById('img-modal').classList.remove('show'); editId = null; pendingBlob = null; }
+function handleFile(input) {
+  const f = input.files[0]; if (!f) return;
+  pendingBlob = f;
+  document.getElementById('m-status').textContent = '✓ ' + f.name;
+  document.getElementById('m-status').style.color = '#FF4FA3';
+  document.getElementById('m-url').value = '';
+}
+async function saveImg() {
+  if (!editId) return;
+  const url = document.getElementById('m-url').value.trim();
+  if (pendingBlob) await dbSave(editId, pendingBlob);
+  else if (url) await dbSave(editId, url);
+  closeImgModal(); render();
+}
+async function removeImg() { if (!editId) return; await dbDel(editId); closeImgModal(); render(); }
+document.getElementById('m-url').addEventListener('keydown', e => { if (e.key === 'Enter') saveImg(); if (e.key === 'Escape') closeImgModal(); });
+
+// Link modal
+let linkId = null;
+function openLinkModal(id) {
+  linkId = id;
+  const cert = CERTS.find(x => x.id === id);
+  document.getElementById('link-title').textContent = 'link page — ' + cert.name.toLowerCase();
+  document.getElementById('link-input').value = getLink(id) || '';
+  document.getElementById('link-modal').classList.add('show');
+  setTimeout(() => document.getElementById('link-input').focus(), 100);
+}
+function closeLinkModal() { document.getElementById('link-modal').classList.remove('show'); linkId = null; }
+function saveLink() { const u = document.getElementById('link-input').value.trim(); if (u && linkId) setLink(linkId, u); closeLinkModal(); render(); }
+function removeLink() { if (linkId) delLink(linkId); closeLinkModal(); render(); }
+document.getElementById('link-input').addEventListener('keydown', e => { if (e.key === 'Enter') saveLink(); if (e.key === 'Escape') closeLinkModal(); });
+
+document.getElementById('page-wrap').focus();
+document.getElementById('page-wrap').addEventListener('click', function() { this.focus(); });
+
+openDB().then(() => render());
+</script>
+</body>
+</html>
